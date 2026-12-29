@@ -7,5 +7,5 @@ import java.util.List;
 
 public interface FishPredictionRepository extends JpaRepository<FishPrediction, Long> {
 
-    List<FishPrediction> findTop10ByOrderByCreatedAtDesc();
+    List<FishPrediction> findTop10ByOrderByCreatedAtDescIdDesc();
 }

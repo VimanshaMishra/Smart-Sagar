@@ -15,4 +15,6 @@ public class WeatherResponseDTO {
     private String condition;        // "Clear", "Stormy", etc.
     private String riskLevel;        // "Low", "Moderate", "High"
     private boolean stormAlert;
+    private java.time.Instant observedAt;
+    private String source;
 }

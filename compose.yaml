@@ -1,0 +1,79 @@
+name: smart-sagar
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: sagar
+      POSTGRES_USER: sagar
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run ./ops/setup.sh}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U sagar -d sagar -h 127.0.0.1"]
+      interval: 4s
+      timeout: 3s
+      retries: 25
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
+  kafka-data:
+    image: apache/kafka:3.8.1
+    user: "0"
+    entrypoint: ["/bin/sh","-c","chown 1000:1000 /events"]
+    volumes: [events:/events]
+  kafka:
+    depends_on:
+      kafka-data: {condition: service_completed_successfully}
+    image: apache/kafka:3.8.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    volumes: [events:/tmp/kraft-combined-logs]
+  api:
+    build: .
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+      kafka: {condition: service_started}
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/sagar
+      DB_USERNAME: sagar
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?run ./ops/setup.sh}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      SPRING_PROFILES_ACTIVE: demo
+      ENABLE_REDIS: "true"
+      REDIS_URL: redis://redis:6379
+      ENABLE_KAFKA: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MANAGEMENT_SERVER_PORT: 9091
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ADD_ADDITIONAL_PATHS: "true"
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD-SHELL","wget -qO- http://127.0.0.1:8080/readyz | grep -q UP"]
+      interval: 10s
+      timeout: 4s
+      retries: 18
+  prometheus:
+    profiles: [monitor]
+    image: prom/prometheus:v3.5.0
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:19090:9090"]
+  grafana:
+    profiles: [monitor]
+    image: grafana/grafana:12.1.0
+    volumes: ["./ops/grafana:/etc/grafana/provisioning:ro"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    ports: ["127.0.0.1:13000:3000"]
+volumes:
+  database:
+  events:

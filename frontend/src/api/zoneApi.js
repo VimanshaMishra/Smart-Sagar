@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { api as axios } from './client';
 
-const BASE_URL = 'http://localhost:8080/api';
+const BASE_URL = '/api';
 
 export const getAllZones = async () => {
   const response = await axios.get(`${BASE_URL}/zones`);

@@ -9,7 +9,11 @@ function FishingZones() {
 
   // Jab component load ho, sab zones laao
   useEffect(() => {
-    loadAllZones();
+    let active = true;
+    getAllZones().then(rows => { if (active) setZones(rows); })
+      .catch(() => { if (active) setZones([]); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const loadAllZones = async () => {
@@ -66,7 +70,8 @@ function FishingZones() {
 
   return (
     <div className="zones-container">
-      <h1>Indian Marine Fishing Zones</h1>
+      <h1>Fishing zones</h1>
+      <p>Sample boundaries for geofencing demonstrations. Do not use for navigation.</p>
 
       {/* Filter Buttons */}
       <div className="filter-bar">

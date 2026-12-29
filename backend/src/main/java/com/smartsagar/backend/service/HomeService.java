@@ -1,29 +1,20 @@
 package com.smartsagar.backend.service;
 
 import com.smartsagar.backend.dto.OceanIntelligenceDTO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-import java.util.Random;
-
 @Service
+@RequiredArgsConstructor
 public class HomeService {
-
-    private final Random random = new Random();
-
+    private final JdbcClient db;
     public OceanIntelligenceDTO getOceanIntelligence() {
-        // Simplified simulation - real app mein ye weather + zones + historical data se calculate hota
-        int catchScore = 60 + random.nextInt(35);       // 60-95 ke beech
-        int highValueIndex = 55 + random.nextInt(40);    // 55-95 ke beech
-
-        String fuelRisk = catchScore > 80 ? "Low" : catchScore > 60 ? "Moderate" : "High";
-        String confidence = catchScore > 75 ? "High" : "Moderate";
-
-        return new OceanIntelligenceDTO(
-                catchScore,
-                highValueIndex,
-                fuelRisk,
-                "05:10 AM",
-                confidence
-        );
+        return db.sql("""
+                select (select count(distinct scientific_name) from marine_species) species,
+                       (select count(*) from fishing_zones) zones,
+                       (select count(*) from radio_stations) stations,
+                       (select coalesce(sum(sightings),0) from observations) observations
+                """).query(OceanIntelligenceDTO.class).single();
     }
 }

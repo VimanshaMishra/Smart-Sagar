@@ -10,19 +10,13 @@ function Research() {
   const PAGE_SIZE = 5;
 
   useEffect(() => {
-    loadSpecies();
-  }, [currentPage, filterType]);   // Jab bhi page ya filter change ho, dobara load karo
-
-  const loadSpecies = async () => {
-    setLoading(true);
-    try {
-      const result = await getSpecies(currentPage, PAGE_SIZE, filterType || null);
-      setData(result);
-    } catch (err) {
-      console.error('Error loading species:', err);
-    }
-    setLoading(false);
-  };
+    let active = true;
+    getSpecies(currentPage, PAGE_SIZE, filterType || null)
+      .then(result => { if (active) setData(result); })
+      .catch(() => { if (active) setData(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [currentPage, filterType]);
 
   const handleFilterChange = (type) => {
     setFilterType(type);
@@ -122,7 +116,7 @@ function Research() {
             <span>
               Page {currentPage + 1} of {data?.totalPages || 1}
             </span>
-            <button onClick={handleNextPage} disabled={data && currentPage >= data.totalPages - 1}>
+            <button onClick={handleNextPage} disabled={!data || currentPage >= data.totalPages - 1}>
               Next →
             </button>
           </div>

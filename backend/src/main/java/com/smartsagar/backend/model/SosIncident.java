@@ -42,4 +42,7 @@ public class SosIncident {
     private long transmissionDelayMs;
 
     private LocalDateTime createdAt;
+
+    @jakarta.persistence.Column(length = 36, unique = true)
+    private String requestKey;
 }

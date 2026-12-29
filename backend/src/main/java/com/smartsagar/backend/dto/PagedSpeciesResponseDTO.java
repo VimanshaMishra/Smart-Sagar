@@ -12,8 +12,8 @@ import java.util.List;
 public class PagedSpeciesResponseDTO {
     private List<SpeciesResponseDTO> species;
     private int currentPage;
-    private int totalPages;
+    private long totalPages;
     private long totalRecords;
-    private int uniqueSpeciesCount;
+    private long uniqueSpeciesCount;
     private double avgDepth;
 }

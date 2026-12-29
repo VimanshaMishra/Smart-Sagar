@@ -1,9 +1,9 @@
-import axios from 'axios';
+import { api as axios } from './client';
 
-const BASE_URL = 'http://localhost:8080/api';
+const BASE_URL = '/api';
 
-export const startDistressProtocol = async (data) => {
-  const response = await axios.post(`${BASE_URL}/sos/start`, data);
+export const startDistressProtocol = async (data, key) => {
+  const response = await axios.post(`${BASE_URL}/sos/start`, data, { headers: { 'Idempotency-Key': key } });
   return response.data;
 };
 

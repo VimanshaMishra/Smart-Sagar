@@ -12,6 +12,6 @@ public class SosResponseDTO {
     private String status;
     private NearestStationDTO nearestStation;
     private String message;
-    private String transmissionMode;      // NAYA - "Wi-Fi Direct" ya "Satellite Uplink"
-    private long transmissionDelayMs;      // NAYA - simulated delay
+    private String transmissionMode;
+    private long transmissionDelayMs;
 }

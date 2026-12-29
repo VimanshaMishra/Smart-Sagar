@@ -1,159 +1,73 @@
 # Smart Sagar
 
-**Smart Sagar** is a full-stack marine intelligence dashboard focused on Indian coastal fishing. It brings together fishing-zone exploration, live marine weather checks, market-price visibility, biodiversity research, fish-population projections, and an SOS workflow in one web experience.
+[![Verify Smart Sagar](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml/badge.svg)](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml)
 
-> **Important:** The fish prediction, ocean-intelligence, and SOS transmission features are demonstrations/simulations. Smart Sagar is not a substitute for official weather warnings, navigation systems, or emergency services. In an emergency, contact the appropriate maritime rescue authority immediately.
+A Java 21 and React marine dashboard for the Indian coast. Explore annual species records, look up weather, check vessel positions against sample polygons, and follow an incident drill across two signed-in sessions.
 
-## Highlights
+**Training only.** No rescue authority is contacted. Zones, stations, signal quality and prices in the demo are illustrative. Use fictitious vessel and crew data. Submitted positions are stored and drill coordinates are shared with operators. This app does not provide navigation or emergency guidance.
 
-- Explore Indian marine fishing zones by risk category or name.
-- Check weather conditions and wind-based storm risk for a location on an interactive map.
-- View market-price records and a daily ocean-intelligence snapshot.
-- Browse marine species with filtering, pagination, and summary statistics.
-- Generate and retain simplified fish-population and extinction-risk projections.
-- Start a simulated SOS protocol and identify the nearest stored coastal radio station.
+## Run locally
 
-## Technology
+Install Docker with Compose. On Apple Silicon enable x86 emulation for the PostGIS image.
 
-| Area | Stack |
-| --- | --- |
-| Frontend | React 19, Vite, React Router, Axios |
-| Maps | Leaflet and React Leaflet |
-| Backend | Java 21, Spring Boot, Spring Web MVC, Spring Data JPA |
-| Database | MySQL |
-| External data | [Open-Meteo](https://open-meteo.com/) forecast API for current weather |
-
-## Project structure
-
-```text
-smart-sagar/
-├── frontend/              # React single-page application
-│   └── src/
-│       ├── api/           # API client modules
-│       ├── components/    # Shared UI components
-│       └── pages/         # Dashboard feature screens
-└── backend/               # Spring Boot REST API
-    └── src/main/java/com/smartsagar/backend/
-        ├── controller/    # HTTP endpoints
-        ├── service/       # Application logic
-        ├── model/         # JPA entities and enums
-        ├── repository/    # Data access
-        └── dto/           # Request and response contracts
+```sh
+./ops/setup.sh
+docker compose --profile monitor up --build -d
 ```
 
-## Prerequisites
+Open [Smart Sagar](http://localhost:8080), [Swagger UI](http://localhost:8080/docs), [Prometheus](http://localhost:19090) or [Grafana](http://localhost:13000/d/smart-sagar). Set APP_PORT in the ignored .env file if 8080 is busy. The setup script creates unique local secrets only on first run. Keep .env private. The initial administrator uses ADMIN_EMAIL and ADMIN_PASSWORD. Grafana uses admin and the same local password. Change both for a shared installation.
 
-- Node.js 20+ and npm
-- Java Development Kit (JDK) 21
-- MySQL 8+
-- Internet access for the weather lookup
+1. Open **Sign in** and create a test account. Use **Fleet** to register a vessel and report the default point to trigger a simulated zone alert.
+2. Sign in as administrator in another browser. In **Account**, assign OPERATOR to a second test account. Role changes revoke its sessions.
+3. In **SOS drill**, record a simulation. A signed-in operator can acknowledge, claim and resolve the drill. Open **Timeline** to inspect the history. Unacknowledged drills escalate after ten minutes.
+4. Use **Trends** to inspect the [GBIF occurrence data](https://www.gbif.org/occurrence/search?country=IN). Each chart links to its public query. Use **Weather** to request [Open-Meteo](https://open-meteo.com/) observations.
 
-## Getting started
+Stop with `docker compose --profile monitor down`. Database and Kafka volumes persist.
 
-### 1. Create the database
+## Architecture
 
-Create a local MySQL database:
-
-```sql
-CREATE DATABASE smartsagar;
+```mermaid
+flowchart LR
+    UI[React + Leaflet] --> API[Spring MVC + Spring Security]
+    API --> DB[(PostgreSQL + PostGIS)]
+    API --> Cache[Caffeine and optional Redis]
+    API --> Weather[Open-Meteo]
+    DB --> Poller[Outbox publisher]
+    Poller --> Kafka[Kafka]
+    Kafka --> Worker[Notification worker]
+    Poller -->|Single instance mode| Worker
+    Worker --> DB
+    Worker -->|STOMP invalidation| UI
+    API --> Metrics[Prometheus + Grafana]
 ```
 
-The backend currently reads its connection details from `backend/src/main/resources/application.properties`:
+- A single Docker image serves the UI and REST API. Flyway initializes PostgreSQL. Hibernate validates schema mappings at startup.
+- Login issues a 10-minute signed token and a rotating seven-day refresh token. Session hashes are checked on authenticated requests. Logout revokes both tokens. Browser tokens stay in memory. Registration grants FISHERMAN only. Email verification and password recovery are outside the demo.
+- The database scopes idempotency keys to account IDs. Incident writes, history and outbox inserts commit together. A worker leases rows with SKIP LOCKED. Consumer deduplication uses a unique event ID. Failed publishes use exponential backoff and move to a replayable queue after eight attempts. Notification delivery means receipt by the application, not an external radio, SMS or email provider.
+- PostGIS uses GiST indexes, nearest-neighbor geography queries and boundary-inclusive ST_Covers. The API restricts vessel history to the owner. Operators and admins can see the drill queue. Resolve requires the assigned operator and the expected incident version.
+- Weather requests use deadlines, a bounded retry, circuit breaker and five-minute cache. Redis is optional. Each result includes an observation time. Weather coordinates are sent to Open-Meteo and recorded in the snapshot table.
+- The observation snapshot contains 212 records aggregated by year for six species in India during 2010–2025. Reporting effort varies. No population size or extinction risk can be inferred. The compatibility endpoint /api/fish/predict computes a hypothetical index starting at 100. Its history is public. Do not enter personal data.
+- Swagger and OpenAPI are available at /docs and /v3/api-docs. Public reads include /api/species, /api/observations, /api/stations/nearest and /api/zones/nearby. Use lat and lng for coordinates. Operator transitions use PUT /api/incidents/{id}?state=ACKNOWLEDGED&version=1. Researchers and admins can import dated counts via POST /api/research/observations. Admin endpoints manage roles, prices, polygons, stations, audit events and publish retries.
 
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/smartsagar
-spring.datasource.username=root
-spring.datasource.password=root123
+## Verification
+
+```sh
+(cd backend && ./mvnw verify)
+(cd frontend && npm ci && npm run lint && npm run build)
+node --env-file=.env ops/smoke.mjs
+docker run --rm --network smart-sagar_default -i grafana/k6:0.57.0 run - < ops/load.js
 ```
 
-Update the username and password to match your local MySQL installation. Hibernate is configured with `ddl-auto=update`, so tables are created or updated when the backend starts.
+The integration suite requires Docker, including access to the Docker socket for Testcontainers. For Colima, set DOCKER_HOST to unix://$HOME/.colima/default/docker.sock and TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE to /var/run/docker.sock. Use Node 24 or later. The smoke script creates synthetic records in the local demo. It checks eight concurrent requests with one idempotency key, zone detection, WebSocket updates and all five workflow states.
 
-### 2. Run the backend
+An initial local Docker run of the filtered species endpoint recorded **920 requests, zero HTTP failures and 33.94 ms p95** over 20 seconds with ten virtual users and 200 ms think time. This measurement used the seven-row demo catalog. A separate transactional integration test exercises 100,000 generated rows. Run your own test before making capacity claims.
 
-From the repository root:
+## Deployment and data
 
-```bash
-cd backend
-./mvnw spring-boot:run
-```
+The Dockerfile builds the web bundle and executable JAR. Configure DB_URL (JDBC PostgreSQL URL), DB_USERNAME, DB_PASSWORD, JWT_SECRET (at least 32 random characters) and PORT. Provision PostGIS and allow Flyway to create its extension or install the extension first. Use ADMIN_EMAIL and ADMIN_PASSWORD (16+ characters) for first bootstrap. Existing accounts are never promoted at startup. Set SPRING_PROFILES_ACTIVE=demo only for sample data.
 
-On Windows, run `mvnw.cmd spring-boot:run`. The API starts at `http://localhost:8080`.
+Single-instance deployments use an in-process cache and the durable database outbox. ENABLE_REDIS=true requires REDIS_URL. ENABLE_KAFKA=true requires KAFKA_BOOTSTRAP_SERVERS and a sagar-incidents topic. Compose uses isolated broker and cache networks without public ports. Set ALLOWED_ORIGINS for trusted frontend origins. Serve the browser and WebSocket on the same origin. Check /actuator/health/readiness on the single-port image and /readyz on Compose. Keep the separate management port internal.
 
-### 3. Run the frontend
+This release targets a **new PostgreSQL database**. It never imports an existing MySQL deployment automatically. Preserve a backup and migrate into a separate empty environment without demo seeding. Map enum strings, foreign keys, timestamps and identifiers, reset identity sequences, compare row counts and spatial results, and verify account ownership before switching traffic. Never publish database exports or secrets. Rotate any real credentials previously committed to Git history.
 
-In a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open the local URL printed by Vite, normally `http://localhost:5173`.
-
-The frontend API clients are configured for `http://localhost:8080/api`, and the backend CORS policy allows the Vite development origin (`http://localhost:5173`).
-
-## Available scripts
-
-| Location | Command | Purpose |
-| --- | --- | --- |
-| `frontend` | `npm run dev` | Start the Vite development server |
-| `frontend` | `npm run build` | Create a production build |
-| `frontend` | `npm run lint` | Run ESLint |
-| `frontend` | `npm run preview` | Preview the production build |
-| `backend` | `./mvnw spring-boot:run` | Start the REST API |
-| `backend` | `./mvnw test` | Run backend tests |
-
-## API overview
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/home/ocean-intelligence` | Returns a simulated ocean-intelligence snapshot |
-| `GET` | `/api/market/prices` | Lists stored market prices |
-| `GET` | `/api/zones` | Lists fishing zones |
-| `GET` | `/api/zones/type/{zoneType}` | Filters zones by `SAFE`, `RESTRICTED`, or `DANGEROUS` |
-| `GET` | `/api/zones/search?keyword={keyword}` | Searches zones by name |
-| `GET` | `/api/weather?lat={lat}&lng={lng}` | Retrieves current weather and calculated risk |
-| `GET` | `/api/species?page=0&size=10&type={type}` | Lists species; type is optional (`FISH`, `CRUSTACEAN`, `MOLLUSK`, `MAMMAL`) |
-| `POST` | `/api/fish/predict` | Creates a population projection |
-| `GET` | `/api/fish/predictions` | Returns the 10 most recent projections |
-| `POST` | `/api/sos/start` | Starts a simulated distress workflow |
-| `GET` | `/api/sos/nearest-station?lat={lat}&lng={lng}` | Finds the nearest stored radio station |
-| `GET` | `/api/sos/stations` | Lists stored radio stations |
-
-### Example: fish prediction
-
-```bash
-curl -X POST http://localhost:8080/api/fish/predict \
-  -H "Content-Type: application/json" \
-  -d '{
-    "speciesName": "Atlantic Cod",
-    "yearsToPredict": 10,
-    "confidenceWeight": 75
-  }'
-```
-
-`yearsToPredict` must be between 1 and 100; `confidenceWeight` must be between 0 and 100.
-
-## Data notes
-
-Smart Sagar persists market prices, fishing zones, species, radio stations, prediction history, and SOS incidents in MySQL. The repository does not include a seed-data script, so populate the relevant tables before expecting zone, price, biodiversity, or radio-station listings. The application handles empty collections, but SOS nearest-station lookup requires at least one radio-station record.
-
-Weather results are fetched from Open-Meteo at request time. A weather lookup may fail if the service is unavailable or the backend cannot reach the internet.
-
-## Safety and scope
-
-- Wind-based risk and storm alerts are simple application rules, not official marine forecasts.
-- Fish projections use a deterministic, simplified formula based on the submitted inputs; they are not scientific stock assessments.
-- The SOS route stores an incident and simulates Wi-Fi or satellite transmission latency. It does **not** send a real distress signal.
-
-## Contributing
-
-1. Create a feature branch.
-2. Make focused changes and keep the frontend and backend contracts aligned.
-3. Run `npm run lint`, `npm run build`, and `./mvnw test` as applicable.
-4. Open a pull request describing the change and any data or API implications.
-
-## License
-
-No license file is currently included. Add a license before distributing or reusing this project outside the repository's intended scope.
+For public use beyond a portfolio demo, add a vetted data-retention policy, trusted proxy and shared rate limiting, abuse prevention and a backup and recovery process. The demo has no external emergency integration.

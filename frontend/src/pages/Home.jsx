@@ -1,75 +1,41 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getMarketPrices, getOceanIntelligence } from '../api/marketApi';
+import { getWeatherByCoords } from '../api/weatherApi';
 
-function Home() {
-  const [prices, setPrices] = useState([]);
-  const [ocean, setOcean] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    Promise.all([getMarketPrices(), getOceanIntelligence()])
-      .then(([priceData, oceanData]) => {
-        setPrices(priceData);
-        setOcean(oceanData);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Error fetching home data:', err);
-        setLoading(false);
-      });
-  }, []);
-
-  return (
-    <div className="home-container">
-      <h1>Welcome back to Smart Sagar</h1>
-
-      {/* Ocean Intelligence Snapshot */}
-      <section className="ocean-section">
-        <h2>Ocean Intelligence Snapshot</h2>
-        {ocean ? (
-          <div className="ocean-grid">
-            <div className="ocean-card">
-              <p className="ocean-label">Catch Forecast Score</p>
-              <p className="ocean-value">{ocean.catchForecastScore}/100</p>
-            </div>
-            <div className="ocean-card">
-              <p className="ocean-label">High-Value Catch Index</p>
-              <p className="ocean-value">{ocean.highValueCatchIndex}/100</p>
-            </div>
-            <div className="ocean-card">
-              <p className="ocean-label">Fuel Risk Score</p>
-              <p className="ocean-value">{ocean.fuelRiskScore}</p>
-            </div>
-            <div className="ocean-card">
-              <p className="ocean-label">Recommended Departure</p>
-              <p className="ocean-value">{ocean.recommendedDeparture}</p>
-            </div>
-          </div>
-        ) : (
-          <p>Loading ocean data...</p>
-        )}
-      </section>
-
-      {/* Market Value */}
-      <section className="market-section">
-        <h2>Market Value</h2>
-        {loading ? (
-          <p>Loading prices...</p>
-        ) : (
-          <div className="price-grid">
-            {prices.map((item) => (
-              <div className="price-card" key={item.id}>
-                <p className="fish-name">{item.fishName}</p>
-                <p className="fish-price">
-                  ₹{item.minPrice} - ₹{item.maxPrice}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+export default function Home() {
+  const [prices,setPrices]=useState([]);
+  const [data,setData]=useState(null);
+  const [weather,setWeather]=useState(null);
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    getMarketPrices().then(setPrices).catch(()=>setFailed(true));
+    getOceanIntelligence().then(setData).catch(()=>setFailed(true));
+    getWeatherByCoords(19.076,72.8777).then(setWeather).catch(()=>setWeather(false));
+  },[]);
+  return <section>
+    <div className="hero">
+      <div><small>INDIAN COAST &nbsp; / &nbsp; MARINE OPERATIONS</small>
+        <h1>Coastal overview</h1>
+        <p>Explore observations, check a location or run an incident drill.</p>
+        <Link className="cta" to="/marine-weather">Open weather map →</Link>
+      </div>
+      <div className="panel"><small>MUMBAI &nbsp; 19.08° N &nbsp; 72.88° E</small>
+        {weather ? <><h2>{weather.temperature}°C · {weather.condition}</h2>
+          <p>Wind {weather.windSpeed} km/h</p>
+          <small>Open-Meteo · {new Date(weather.observedAt).toLocaleString()}</small></> :
+          <p>{weather===false?'Weather unavailable. Try the map again later.':'Checking conditions…'}</p>}
+      </div>
     </div>
-  );
+    {failed && <p role="alert">Some data is unavailable. Please try again.</p>}
+    <div className="metrics">{[['observations','Observation records','/fish-detect'],['species','Catalogued species','/research'],
+      ['zones','Sample zones','/fishing-zones'],['stations','Sample stations','/sos']].map(([key,label,to])=>
+      <Link className="panel" key={key} to={to}><b>{data?.[key]??'—'}</b>{label} ↗</Link>)}</div>
+    <h2>Market board</h2><p>Illustrative prices in Indian rupees</p>
+    <div className="metrics">{prices.map(item=><div className="panel" key={item.id}>
+      <p>{item.fishName}</p><h3>₹{item.minPrice} – {item.maxPrice}</h3><small>{item.unit} · {item.source || 'Sample'}</small>
+    </div>)}</div>
+    <div className="columns"><Link to="/fleet" className="panel"><h2>Vessel log →</h2><p>Report a position and check sample boundaries.</p></Link>
+      <Link to="/sos" className="panel"><h2>SOS training room →</h2><p>Follow a simulated incident from creation to resolution.</p></Link></div>
+  </section>;
 }
-
-export default Home;

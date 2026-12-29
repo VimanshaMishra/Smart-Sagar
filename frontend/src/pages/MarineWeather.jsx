@@ -27,13 +27,16 @@ function MarineWeather() {
   const [clickedPoints, setClickedPoints] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  const [error, setError] = useState('');
+
   const handleMapClick = async (lat, lng) => {
+    setError('');
     setLoading(true);
     try {
       const weatherData = await getWeatherByCoords(lat, lng);
       setClickedPoints((prev) => [...prev, weatherData]);
     } catch (err) {
-      console.error('Error fetching weather:', err);
+      setError(err.response?.data?.message || 'Unable to retrieve weather. Please try again.');
     }
     setLoading(false);
   };
@@ -41,8 +44,9 @@ function MarineWeather() {
   return (
     <div className="weather-container">
       <h1>Marine Weather Storm Detector</h1>
-      <p>Map par kahin bhi click kar weather data dekhne ke liye</p>
+      <p>Select a point to see Open-Meteo weather. Wind thresholds are illustrative.</p>
 
+      {error && <p role="alert">{error}</p>}
       <div className="weather-layout">
         {/* Map Section */}
         <div className="map-wrapper">
@@ -83,6 +87,7 @@ function MarineWeather() {
               <p className="coords">
                 {point.latitude.toFixed(2)}, {point.longitude.toFixed(2)}
               </p>
+              <p>{new Date(point.observedAt).toLocaleString()}</p>
               <p><strong>{point.temperature}°C</strong> - {point.condition}</p>
               <p>Wind: {point.windSpeed} km/h</p>
               <p className={`risk-badge risk-${point.riskLevel.toLowerCase()}`}>
