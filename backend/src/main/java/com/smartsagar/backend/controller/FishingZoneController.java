@@ -17,7 +17,7 @@ public class FishingZoneController {
     @Autowired
     private FishingZoneService zoneService;
 
-    @GetMapping
+    @GetMapping("/training")
     public List<ZoneResponseDTO> getAllZones() {
         return zoneService.getAllZones();
     }

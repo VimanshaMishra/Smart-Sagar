@@ -12,3 +12,4 @@ export const formatDate = (value, options) =>
   new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'Asia/Kolkata' }).format(new Date(value));
 export const readingTime = (value) =>
   formatDate(value, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' IST';
+export const feedDate = (date) => formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' });

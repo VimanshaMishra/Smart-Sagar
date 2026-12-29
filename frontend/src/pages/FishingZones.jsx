@@ -5,81 +5,64 @@ import { useLoad } from '../useLoad';
 import ZoneMap from '../components/ZoneMap';
 import Load from '../components/Load';
 
-function Explorer({ zones }) {
+function Explorer({ report }) {
   const [params, setParams] = useSearchParams();
-  const [type, filter] = useState('');
-  const [name, search] = useState('');
+  const [region, setRegion] = useState('');
   const rows = useMemo(
-    () =>
-      zones.filter(
-        (z) =>
-          (!type || type === z.zoneType) && z.zoneName.toLowerCase().includes(name.trim().toLowerCase()),
-      ),
-    [zones, type, name],
+    () => report.items.filter((z) => !region || z.region === region),
+    [report, region],
   );
-  const chosen = rows.find((z) => String(z.id) === params.get('id'));
-  function reset() {
+  const chosen = rows.find((z) => z.id === params.get('id'));
+  function filter(value) {
     setParams({}, { replace: true });
-    filter('');
-    search('');
+    setRegion(value);
   }
   return (
     <div className="columns">
       <div className="panel pad">
         <div className="bar">
-          <h2>{rows.length} zones</h2>
-          <button onClick={reset} className="subtle">
-            Reset view
+          <h2>{rows.length} potential zones</h2>
+          <button className="subtle" onClick={() => filter('')}>
+            Reset
           </button>
         </div>
-        <input
-          aria-label="Search zones"
-          type="search"
-          placeholder="Search by name"
-          value={name}
-          onChange={(e) => search(e.target.value)}
-        />
-        <select aria-label="Zone category" value={type} onChange={(e) => filter(e.target.value)}>
-          <option value="">All categories</option>
-          {['SAFE', 'RESTRICTED', 'DANGEROUS'].map((t) => (
-            <option value={t} key={t}>
-              {t}
-            </option>
+        <select aria-label="Coastal sector" value={region} onChange={(e) => filter(e.target.value)}>
+          <option value="">All coastal sectors</option>
+          {[...new Set(report.items.map((z) => z.region))].sort().map((r) => (
+            <option key={r}>{r}</option>
           ))}
         </select>
-        {!rows.length && <p>No zones match these filters.</p>}
         <div className="zone-list">
           {rows.map((z) => (
             <button
-              className="entry"
               key={z.id}
+              className="entry"
               aria-pressed={chosen === z}
               onClick={() => setParams(chosen === z ? {} : { id: z.id }, { replace: true })}
             >
-              {z.zoneName}
-              <small>
-                {z.zoneType} · Risk score {z.riskScore}/100
-              </small>
-              {z.bestWindow !== 'N/A' && <small>{z.bestWindow}</small>}
+              {z.region} <small>INCOIS zone {z.id}</small>
             </button>
           ))}
         </div>
       </div>
       <section className="panel map-panel">
-        <ZoneMap zones={rows} chosen={chosen} />
+        <ZoneMap zones={rows} report={report} chosen={chosen} />
       </section>
     </div>
   );
 }
 
 export default function FishingZones() {
-  const query = useLoad(getAllZones);
+  const query = useLoad(getAllZones, 900000);
   return (
     <>
       <h1>Fishing zones</h1>
-      <p>Select a zone to see its approximate bounds. Sample data for training only.</p>
-      <Load query={query} name="zones">
-        {(zones) => <Explorer zones={zones} />}
+      <p>
+        INCOIS lines show where fish may gather. Select a sector or zone to zoom in. Check current
+        restrictions and official warnings before departure.
+      </p>
+      <Load query={query} name="INCOIS advisories">
+        {(report) => <Explorer report={report} />}
       </Load>
     </>
   );

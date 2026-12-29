@@ -4,9 +4,16 @@
 
 [![Verify Smart Sagar](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml/badge.svg)](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml)
 
-A Java 21 and React marine dashboard for the Indian coast. Browse marine species, compare weather, explore sample zones and prices, and follow an incident drill across two signed-in sessions.
+A Java 21 and React marine dashboard for the Indian coast. Browse marine species, compare weather, explore INCOIS fishing advisories and NFDB market prices, and follow an incident drill across two signed-in sessions.
 
-**Training only.** No rescue authority is contacted. Zones, stations, signal quality and prices in the demo are illustrative. Use fictitious vessel and crew data. Submitted positions are stored and drill coordinates are shared with operators. This app does not provide navigation or emergency guidance.
+**Training only.** No rescue authority is contacted. Drill boundaries, stations and signal quality are illustrative. Potential fishing zones indicate possible fish aggregation, not permission to fish or safe conditions. Use fictitious vessel and crew data. Submitted positions are stored and drill coordinates are shared with operators. This app does not provide navigation or emergency guidance.
+
+## Coastal data
+
+- `GET /api/zones` reads the [INCOIS WebGIS](https://incois.gov.in/MarineFisheries/PfzWebGis) WFS layer. Each zone has an ID, coastal sector and MultiLineString paths in longitude, latitude order. Check the official advisory for validity and local restrictions.
+- `GET /api/market/prices` reads the [NFDB FMPIS price dashboard](https://fmpisnfdb.in/prices) for Sassoon Dock retail market, Mumbai (state 15, market 123). Rupees per kg are shown by size. A range spans reported sizes for the species.
+- Both endpoints return `{source, date, checkedAt, items}`. The latest available reporting day is limited to today or yesterday in India. An empty list means no recent records. Railway refreshes every 15 minutes. On failure, a previously verified response may be served for up to 40 minutes from its check time, then requests fail with 502. These public dashboard interfaces can change. Run `CHECK_COASTAL_FEEDS=yes ./mvnw -Dtest=CoastalFeedsTest test` from backend to check connectivity.
+- The previous array responses are available at `/api/zones/training` and `/api/training/market/prices`. Admin edits and drill alerts use the separate training catalog. They cannot overwrite public observations.
 
 ## Run locally
 

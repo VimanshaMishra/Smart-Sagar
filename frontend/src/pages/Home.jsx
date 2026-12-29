@@ -17,7 +17,7 @@ import {
 import { getMarketPrices } from '../api/marketApi';
 import { getWeatherByCoords } from '../api/weatherApi';
 import { getAllZones } from '../api/zoneApi';
-import { ports, formatDate } from '../ports';
+import { ports, formatDate, feedDate, readingTime } from '../ports';
 import { useLoad } from '../useLoad';
 import Conditions from '../components/Conditions';
 import Load from '../components/Load';
@@ -105,6 +105,13 @@ function Illustration({ name }) {
   );
 }
 
+function range(item, kg = 1) {
+  const fmt = (value) => '₹' + (value * kg).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return item.minPrice === item.maxPrice
+    ? fmt(item.minPrice)
+    : fmt(item.minPrice) + ' – ' + fmt(item.maxPrice);
+}
+
 function PriceDetails({ item, close }) {
   const modal = useRef(null);
   const [kg, setKg] = useState('1');
@@ -129,38 +136,40 @@ function PriceDetails({ item, close }) {
         <Illustration name={item.fishName} />
         <h2>{item.fishName}</h2>
         <p>
-          ₹{item.minPrice} – ₹{item.maxPrice} {item.unit} · {item.source}
+          {item.source} · {feedDate(item.date)}
         </p>
-        {item.unit === 'per kg' && (
-          <label>
-            Weight (kg)
-            <input
-              type="number"
-              min="0.1"
-              step="0.1"
-              max="10000"
-              value={kg}
-              onChange={(e) => setKg(e.target.value)}
-            />
-            <output>
-              {kg > 0 && kg <= 10000
-                ? 'Estimated total   ₹' +
-                  (kg * item.minPrice).toLocaleString('en-IN') +
-                  ' – ₹' +
-                  (kg * item.maxPrice).toLocaleString('en-IN')
-                : 'Enter a weight up to 10,000 kg'}
-            </output>
-          </label>
-        )}
-        <small>Illustrative prices only. Actual market rates may vary.</small>
+        {Object.entries(item.sizes).map(([size, value]) => (
+          <p key={size} className="bar">
+            {size}
+            <strong>₹{value} per kg</strong>
+          </p>
+        ))}
+        <label>
+          Weight (kg)
+          <input
+            type="number"
+            min="0.1"
+            step="0.1"
+            max="10000"
+            value={kg}
+            onChange={(e) => setKg(e.target.value)}
+          />
+          <output>
+            {kg >= 0.1 && kg <= 10000
+              ? 'Estimated total ' + range(item, kg)
+              : 'Enter a weight up to 10,000 kg'}
+          </output>
+        </label>
+        <small>Estimate based on reported retail prices. Actual transaction prices may vary.</small>
       </div>
     </dialog>
   );
 }
 
 function Market() {
-  const prices = useLoad(getMarketPrices);
+  const prices = useLoad(getMarketPrices, 900000);
   const [selected, setSelected] = useState(null);
+  const [search, setSearch] = useState('');
   return (
     <section className="panel market">
       <div className="panel-head">
@@ -168,32 +177,58 @@ function Market() {
           <Store />
           Market prices
         </h2>
-        <span className="badge">Sample data</span>
+        <a href="https://fmpisnfdb.in/prices" target="_blank" rel="noreferrer">
+          NFDB FMPIS ↗
+        </a>
       </div>
-      <Load query={prices} name="prices">
-        {(items) =>
-          items.length ? (
-            <div className="prices">
-              <div className="labels">
-                <span>Fish</span>
-                <span>Price range</span>
+      <Load query={prices} name="NFDB prices">
+        {(report) => {
+          const rows = report.items.filter((item) =>
+            item.fishName.toLowerCase().includes(search.toLowerCase().trim()),
+          );
+          return (
+            <>
+              <div className="quote-info">
+                <small>
+                  Sassoon Dock retail · Mumbai {report.date && ' · ' + feedDate(report.date)}
+                </small>
+                {!!report.items.length && (
+                  <input
+                    type="search"
+                    aria-label="Search reported fish prices"
+                    placeholder={'Search ' + report.items.length + ' species'}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                )}
               </div>
-              {items.map((item) => (
-                <button key={item.id} className="price" onClick={() => setSelected(item)}>
-                  <Illustration name={item.fishName} />
-                  <span>{item.fishName.split(' (')[0]}</span>
-                  <span>
-                    ₹{item.minPrice} – ₹{item.maxPrice}
-                    <small>{item.unit}</small>
-                  </span>
-                  <ChevronRight />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="placeholder">No prices recorded yet.</p>
-          )
-        }
+              {rows.length ? (
+                <div className="price-scroll" key={search}>
+                  {rows.map((item) => (
+                    <button
+                      key={item.fishName}
+                      className="price"
+                      onClick={() => setSelected({ ...item, source: report.source, date: report.date })}
+                    >
+                      <Illustration name={item.fishName} />
+                      <span>{item.fishName}</span>
+                      <span>
+                        {range(item)}
+                        <small>per kg</small>
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="placeholder">
+                  {report.items.length ? 'No matching fish.' : 'No prices reported today or yesterday.'}
+                </p>
+              )}
+              <small className="checked">Checked {readingTime(report.checkedAt)}</small>
+            </>
+          );
+        }}
       </Load>
       {selected && <PriceDetails item={selected} close={() => setSelected(null)} />}
     </section>
@@ -201,7 +236,7 @@ function Market() {
 }
 
 export default function Home() {
-  const zones = useLoad(getAllZones);
+  const zones = useLoad(getAllZones, 900000);
   return (
     <>
       <div className="page-head">
@@ -214,14 +249,14 @@ export default function Home() {
           <div className="panel-head">
             <h2>
               <Map />
-              Fishing zones
+              Potential fishing zones
             </h2>
             <Link to="/fishing-zones">
               Explore zones <ArrowRight />
             </Link>
           </div>
           <Load query={zones} name="zones">
-            {(rows) => <ZoneMap zones={rows} compact />}
+            {(report) => <ZoneMap zones={report.items} report={report} />}
           </Load>
         </section>
         <Market />

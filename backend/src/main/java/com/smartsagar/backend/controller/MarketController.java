@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/market")
+@RequestMapping("/api/training/market")
 @RequiredArgsConstructor
 public class MarketController {
     private final MarketService service;

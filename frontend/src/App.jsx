@@ -47,7 +47,7 @@ function Shell() {
       </main>
       <footer>
         <span>Smart Sagar · Coastal research & training</span>
-        <span>Sample zones and prices · No emergency dispatch</span>
+        <span>Check official advisories · No emergency dispatch</span>
       </footer>
     </>
   );

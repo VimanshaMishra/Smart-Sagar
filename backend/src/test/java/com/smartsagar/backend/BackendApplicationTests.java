@@ -245,7 +245,7 @@ class BackendApplicationTests {
                 .content("""
                     {"fishName":"Cod","minPrice":22,"maxPrice":35,"unit":"kg","source":"test"}
                     """)).andExpect(status().isOk());
-        mvc.perform(get("/api/market/prices")).andExpect(jsonPath("$[0].source").value("test"));
+        mvc.perform(get("/api/training/market/prices")).andExpect(jsonPath("$[0].source").value("test"));
         mvc.perform(post("/api/admin/zones").header("Authorization",token).contentType(APPLICATION_JSON)
                 .content("""
                     {"name":"Triangle","type":"RESTRICTED","risk":50,
@@ -276,13 +276,13 @@ class BackendApplicationTests {
         var seed=factory.createBean(DataSeeder.class);
         seed.run();
         seed.run();
-        mvc.perform(get("/api/zones")).andExpect(jsonPath("$.length()").value(5));
+        mvc.perform(get("/api/zones/training")).andExpect(jsonPath("$.length()").value(5));
         mvc.perform(get("/api/zones/type/RESTRICTED")).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(get("/api/zones/search?keyword=  mumBAi  "))
                 .andExpect(jsonPath("$[0].zoneName").value("Mumbai Danger Zone"));
         mvc.perform(get("/api/sos/stations")).andExpect(jsonPath("$.length()").value(8));
         mvc.perform(get("/api/sos/nearest-station?lat=19&lng=72")).andExpect(jsonPath("$.callSign").value("VWM"));
-        mvc.perform(get("/api/market/prices")).andExpect(jsonPath("$.length()").value(4));
+        mvc.perform(get("/api/training/market/prices")).andExpect(jsonPath("$.length()").value(4));
     }
 
     @Test

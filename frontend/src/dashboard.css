@@ -429,3 +429,57 @@ output {
 .leaflet-container .leaflet-tile-pane {
   filter: saturate(0.75);
 }
+.price-scroll {
+  overflow: auto;
+  max-height: 285px;
+  scrollbar-width: thin;
+}
+.price-scroll .price {
+  width: 100%;
+  grid-template-columns: 14% minmax(0, 1fr) minmax(112px, 33%) 16px;
+}
+.price-scroll .price span:nth-child(3) {
+  white-space: normal;
+}
+.price-scroll .price svg:first-child {
+  width: 30px;
+  height: 26px;
+  color: var(--teal);
+  margin: auto;
+}
+.quote-info {
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+.quote-info input[type='search'] {
+  font-size: 14px;
+  padding: 8px 12px;
+  margin: 10px 0;
+}
+.checked {
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+}
+.market .panel-head {
+  padding-bottom: 8px;
+}
+.map-panel .legend {
+  gap: 10px;
+}
+@media (max-width: 550px) {
+  .map-panel .panel-head h2 {
+    font-size: 16px;
+  }
+  .map-panel .panel-head h2 svg {
+    display: none;
+  }
+  .map-panel .panel-head a {
+    flex-shrink: 0;
+  }
+  .price-scroll .price {
+    grid-template-columns: 12% 1fr 92px 14px;
+  }
+  .quote-info {
+    padding: 0 15px;
+  }
+}
