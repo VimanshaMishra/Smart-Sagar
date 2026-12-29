@@ -39,7 +39,7 @@ class BackendApplicationTests {
     static final GenericContainer<?> postgres = new GenericContainer<>("postgis/postgis:17-3.5")
             .withEnv("POSTGRES_PASSWORD", UUID.randomUUID().toString())
             .withExposedPorts(5432)
-            .waitingFor(Wait.forListeningPort());
+            .waitingFor(Wait.forListeningPort()).withStartupTimeout(java.time.Duration.ofMinutes(3));
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry properties) {
@@ -265,5 +265,60 @@ class BackendApplicationTests {
                 .andExpect(jsonPath("$.totalRecords").value(100000))
                 .andExpect(jsonPath("$.uniqueSpeciesCount").value(500))
                 .andExpect(jsonPath("$.species.length()").value(10));
+    }
+
+    @Autowired org.springframework.beans.factory.config.AutowireCapableBeanFactory factory;
+    @Autowired com.smartsagar.backend.operations.Outbox outbox;
+    @Autowired com.smartsagar.backend.operations.Incidents workflow;
+
+    @Test
+    void demoCatalogCanBeSeededTwiceAndQueriedByTypeOrName() throws Exception {
+        var seed=factory.createBean(DataSeeder.class);
+        seed.run();
+        seed.run();
+        mvc.perform(get("/api/zones")).andExpect(jsonPath("$.length()").value(5));
+        mvc.perform(get("/api/zones/type/RESTRICTED")).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/zones/search?keyword=  mumBAi  "))
+                .andExpect(jsonPath("$[0].zoneName").value("Mumbai Danger Zone"));
+        mvc.perform(get("/api/sos/stations")).andExpect(jsonPath("$.length()").value(8));
+        mvc.perform(get("/api/sos/nearest-station?lat=19&lng=72")).andExpect(jsonPath("$.callSign").value("VWM"));
+        mvc.perform(get("/api/market/prices")).andExpect(jsonPath("$.length()").value(4));
+    }
+
+    @Test
+    void singleInstancePublisherAndTimeoutRecordOneEscalation() throws Exception {
+        stations.saveAndFlush(new RadioStation(null,"Test","T",500,19,72,"Good"));
+        String token=bearer();
+        mvc.perform(post("/api/sos/start").header("Authorization",token).contentType(APPLICATION_JSON)
+                .content(SOS)).andExpect(status().isOk());
+        outbox.publish();
+        mvc.perform(get("/api/incidents").header("Authorization",token))
+                .andExpect(jsonPath("$[0].status").value("NOTIFIED"));
+        db.sql("update sos_incidents set created_at=now()-interval '11 minutes'").update();
+        workflow.escalate();
+        workflow.escalate();
+        outbox.publish();
+        assertThat(outbox.failed()).isEmpty();
+        assertThat(db.sql("select count(*) from notifications").query(Integer.class).single()).isEqualTo(3);
+        assertThat(db.sql("select count(*) from incident_events where state='ESCALATED'")
+                .query(Integer.class).single()).isOne();
+    }
+
+    @Test
+    void signUpCannotChooseAdminAndRoleChangeRevokesSessions() throws Exception {
+        var credentials=new Accounts.Credentials("owner@example.org","test-password-123");
+        accounts.register(credentials);
+        db.sql("update accounts set role='ADMIN' where email=?").param(credentials.email()).update();
+        String admin="Bearer "+accounts.login(credentials).accessToken();
+        String old=bearer();
+        long id=db.sql("select id from accounts where role='FISHERMAN'").query(Long.class).single();
+        mvc.perform(put("/api/admin/users/"+id+"/role?role=RESEARCHER").header("Authorization",admin))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/vessels").header("Authorization",old)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/users").header("Authorization",admin)).andExpect(status().isOk());
+        mvc.perform(post("/api/research/observations").header("Authorization",admin).contentType(APPLICATION_JSON)
+                .content("""
+                  {"species":"Example","region":"IN","date":"2024-01-01","sightings":12,"source":"https://example.org"}
+                  """)).andExpect(status().isOk());
     }
 }

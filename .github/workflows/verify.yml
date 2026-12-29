@@ -22,4 +22,24 @@ jobs:
         working-directory: frontend
       - run: ./mvnw -B verify
         working-directory: backend
-      - run: ./ops/setup.sh && docker compose config --quiet && docker build -t smart-sagar:ci .
+      - name: Publish coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco
+          path: backend/target/site/jacoco/
+          if-no-files-found: error
+      - name: Start application and integration services
+        run: |
+          ./ops/setup.sh
+          docker compose config --quiet
+          docker compose up -d --build api
+          for i in $(seq 1 90); do
+            if curl --silent --fail http://localhost:8080/readyz | grep -q UP; then exit 0; fi
+            sleep 2
+          done
+          docker compose ps
+          exit 1
+      - name: Exercise the incident workflow with Kafka and WebSocket
+        run: node --env-file=.env ops/smoke.mjs
+      - if: always()
+        run: docker compose down

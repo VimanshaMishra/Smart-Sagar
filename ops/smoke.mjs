@@ -19,6 +19,8 @@ const client=new Client({brokerURL:origin.replace('http','ws')+'/live',reconnect
   onConnect:()=>client.subscribe('/topic/refresh',()=>updates++)});
 client.activate();
 try {
+  for (let i=0;i<50 && !client.connected;i++) await sleep(100);
+  assert.ok(client.connected,'STOMP handshake timed out');
   const token=user.accessToken;
   const vesselId=await api('vessels',token,{name:'Demo',crew:3});
   const zones=await api('vessels/'+vesselId+'/positions',token,{lat:19,lng:72.8});
@@ -43,6 +45,7 @@ try {
   }
   const timeline=await api(path+'/events',token);
   assert.equal(timeline.length,5);
+  for (let i=0;i<50 && !updates;i++) await sleep(100);
   console.log('Timeline',timeline.map(r=>r.state),'WebSocket updates',updates);
   assert.ok(updates>0);
 } finally {

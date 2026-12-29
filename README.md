@@ -1,5 +1,7 @@
 # Smart Sagar
 
+[Open the live demo](https://smart-sagar-production.up.railway.app/) · [API explorer](https://smart-sagar-production.up.railway.app/docs) · [Readiness](https://smart-sagar-production.up.railway.app/actuator/health/readiness)
+
 [![Verify Smart Sagar](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml/badge.svg)](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml)
 
 A Java 21 and React marine dashboard for the Indian coast. Explore annual species records, look up weather, check vessel positions against sample polygons, and follow an incident drill across two signed-in sessions.
@@ -61,6 +63,23 @@ docker run --rm --network smart-sagar_default -i grafana/k6:0.57.0 run - < ops/l
 The integration suite requires Docker, including access to the Docker socket for Testcontainers. For Colima, set DOCKER_HOST to unix://$HOME/.colima/default/docker.sock and TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE to /var/run/docker.sock. Use Node 24 or later. The smoke script creates synthetic records in the local demo. It checks eight concurrent requests with one idempotency key, zone detection, WebSocket updates and all five workflow states.
 
 An initial local Docker run of the filtered species endpoint recorded **920 requests, zero HTTP failures and 33.94 ms p95** over 20 seconds with ten virtual users and 200 ms think time. This measurement used the seven-row demo catalog. A separate transactional integration test exercises 100,000 generated rows. Run your own test before making capacity claims.
+
+### Repeated catalog reads under load
+
+The same local Docker endpoint was exercised before and after adding a five-minute Caffeine cache with at most 256 pages. Cache keys include page number, page size and species filter. The catalog is read-only via the app. Direct database edits can take up to five minutes to appear.
+
+| 500 virtual users, 15 seconds | Completed | HTTP failures | Requests/s | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Database on every request | 8,029 | 0 | 504 | 1,680 ms |
+| Cached catalog pages | 18,054 | 0 | 1,182 | 527 ms |
+
+Each run hit the same filtered first page of the seven-row catalog with 200 ms between requests. k6 shared a 4-vCPU Colima VM with the application. These are two individual runs. Both missed the 300 ms p95 threshold at 500 users. Results do not establish production capacity or write performance.
+
+```sh
+docker run --rm --network smart-sagar_default -e VUS=500 -e DURATION=15s -i grafana/k6:0.57.0 run - < ops/load.js
+```
+
+The backend verification step generates a JaCoCo report in backend/target/site/jacoco/index.html. GitHub Actions also checks the containerized workflow with Kafka and a real WebSocket client.
 
 ## Deployment and data
 
