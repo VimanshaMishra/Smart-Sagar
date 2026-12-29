@@ -4,7 +4,7 @@
 
 [![Verify Smart Sagar](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml/badge.svg)](https://github.com/VimanshaMishra/Smart-Sagar/actions/workflows/verify.yml)
 
-A Java 21 and React marine dashboard for the Indian coast. Explore annual species records, look up weather, check vessel positions against sample polygons, and follow an incident drill across two signed-in sessions.
+A Java 21 and React marine dashboard for the Indian coast. Browse marine species, compare weather, explore sample zones and prices, and follow an incident drill across two signed-in sessions.
 
 **Training only.** No rescue authority is contacted. Zones, stations, signal quality and prices in the demo are illustrative. Use fictitious vessel and crew data. Submitted positions are stored and drill coordinates are shared with operators. This app does not provide navigation or emergency guidance.
 
@@ -19,10 +19,10 @@ docker compose --profile monitor up --build -d
 
 Open [Smart Sagar](http://localhost:8080), [Swagger UI](http://localhost:8080/docs), [Prometheus](http://localhost:19090) or [Grafana](http://localhost:13000/d/smart-sagar). Set APP_PORT in the ignored .env file if 8080 is busy. The setup script creates unique local secrets only on first run. Keep .env private. The initial administrator uses ADMIN_EMAIL and ADMIN_PASSWORD. Grafana uses admin and the same local password. Change both for a shared installation.
 
-1. Open **Sign in** and create a test account. Use **Fleet** to register a vessel and report the default point to trigger a simulated zone alert.
+1. Open **Sign in** and create a test account.
 2. Sign in as administrator in another browser. In **Account**, assign OPERATOR to a second test account. Role changes revoke its sessions.
 3. In **SOS drill**, record a simulation. A signed-in operator can acknowledge, claim and resolve the drill. Open **Timeline** to inspect the history. Unacknowledged drills escalate after ten minutes.
-4. Use **Trends** to inspect the [GBIF occurrence data](https://www.gbif.org/occurrence/search?country=IN). Each chart links to its public query. Use **Weather** to request [Open-Meteo](https://open-meteo.com/) observations.
+4. Explore **Fishing zones** and **Species**. Select a price on **Overview** to estimate catch value. Vessel and occurrence records remain available through the API. Use **Weather** to request [Open-Meteo](https://open-meteo.com/) observations.
 
 Stop with `docker compose --profile monitor down`. Database and Kafka volumes persist.
 

@@ -1,38 +1,61 @@
-import { useSyncExternalStore } from 'react';
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { currentUser, subscribe } from './api/client';
+import Navbar from './components/Navbar';
 import Home from './pages/Home';
-import FishingZones from './pages/FishingZones';
-import MarineWeather from './pages/MarineWeather';
-import FishDetect from './pages/FishDetect';
-import SOS from './pages/SOS';
-import Research from './pages/Research';
-import Account from './pages/Account';
-import Fleet from './pages/Fleet';
 import './dashboard.css';
 
-function App() {
+const FishingZones = lazy(() => import('./pages/FishingZones'));
+const MarineWeather = lazy(() => import('./pages/MarineWeather'));
+const SOS = lazy(() => import('./pages/SOS'));
+const Research = lazy(() => import('./pages/Research'));
+const Account = lazy(() => import('./pages/Account'));
+
+function Shell() {
   const user = useSyncExternalStore(subscribe, currentUser);
-  return <BrowserRouter>
-    <nav><NavLink className="brand" to="/">≋ Smart Sagar</NavLink>
-      {Object.entries({'/':'Overview','/fishing-zones':'Zones','/marine-weather':'Weather',
-        '/fish-detect':'Trends','/research':'Species','/fleet':'Fleet','/sos':'SOS drill',
-        '/account':user ? 'Account' : 'Sign in'}).map(([path,label]) =>
-          <NavLink key={path} to={path}>{label}</NavLink>)}
-    </nav>
-    <main key={user?.email || 'guest'}>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/fishing-zones" element={<FishingZones />} />
-        <Route path="/marine-weather" element={<MarineWeather />} />
-        <Route path="/fish-detect" element={<FishDetect />} />
-        <Route path="/research" element={<Research />} />
-        <Route path="/account" element={<Account user={user} />} />
-        <Route path="/fleet" element={user ? <Fleet /> : <Account />} />
-        <Route path="/sos" element={<SOS user={user} />} />
-      </Routes>
-    </main>
-    <footer>Training and research dashboard · No emergency dispatch · Sample zones and prices</footer>
-  </BrowserRouter>;
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const titles = {
+      '/': 'Coastal overview',
+      '/research': 'Species',
+      '/fishing-zones': 'Fishing zones',
+      '/marine-weather': 'Marine weather',
+      '/sos': 'SOS drill',
+      '/account': 'Account',
+    };
+    document.title = (titles[pathname] || 'Dashboard') + ' · Smart Sagar';
+  }, [pathname]);
+  return (
+    <>
+      <a href="#content" className="skip">
+        Skip to content
+      </a>
+      <Navbar user={user} key={pathname} />
+      <main id="content" key={user?.email || 'guest'}>
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/fishing-zones" element={<FishingZones />} />
+            <Route path="/marine-weather" element={<MarineWeather />} />
+            <Route path="/research" element={<Research />} />
+            <Route path="/account" element={<Account user={user} />} />
+            <Route path="/sos" element={<SOS user={user} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
+      <footer>
+        <span>Smart Sagar · Coastal research & training</span>
+        <span>Sample zones and prices · No emergency dispatch</span>
+      </footer>
+    </>
+  );
 }
-export default App;
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Shell />
+    </BrowserRouter>
+  );
+}

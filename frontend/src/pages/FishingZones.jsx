@@ -1,146 +1,86 @@
-import { useEffect, useState } from 'react';
-import { getAllZones, getZonesByType, searchZones } from '../api/zoneApi';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { getAllZones } from '../api/zoneApi';
+import { useLoad } from '../useLoad';
+import ZoneMap from '../components/ZoneMap';
+import Load from '../components/Load';
 
-function FishingZones() {
-  const [zones, setZones] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState('ALL');
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // Jab component load ho, sab zones laao
-  useEffect(() => {
-    let active = true;
-    getAllZones().then(rows => { if (active) setZones(rows); })
-      .catch(() => { if (active) setZones([]); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
-
-  const loadAllZones = async () => {
-    setLoading(true);
-    try {
-      const data = await getAllZones();
-      setZones(data);
-      setActiveFilter('ALL');
-    } catch (err) {
-      console.error('Error fetching zones:', err);
-    }
-    setLoading(false);
-  };
-
-  const handleFilterClick = async (type) => {
-    setLoading(true);
-    try {
-      if (type === 'ALL') {
-        const data = await getAllZones();
-        setZones(data);
-      } else {
-        const data = await getZonesByType(type);
-        setZones(data);
-      }
-      setActiveFilter(type);
-    } catch (err) {
-      console.error('Error filtering zones:', err);
-    }
-    setLoading(false);
-  };
-
-  const handleSearch = async () => {
-    if (!searchTerm.trim()) {
-      loadAllZones();
-      return;
-    }
-    setLoading(true);
-    try {
-      const data = await searchZones(searchTerm);
-      setZones(data);
-    } catch (err) {
-      console.error('Error searching zones:', err);
-    }
-    setLoading(false);
-  };
-
-  // Zone type ke hisaab se color decide karega
-  const getZoneColor = (type) => {
-    if (type === 'SAFE') return '#2ecc71';
-    if (type === 'RESTRICTED') return '#f39c12';
-    if (type === 'DANGEROUS') return '#e74c3c';
-    return '#ccc';
-  };
-
+function Explorer({ zones }) {
+  const [params, setParams] = useSearchParams();
+  const [type, filter] = useState('');
+  const [name, search] = useState('');
+  const rows = useMemo(
+    () =>
+      zones.filter(
+        (z) =>
+          (!type || type === z.zoneType) && z.zoneName.toLowerCase().includes(name.trim().toLowerCase()),
+      ),
+    [zones, type, name],
+  );
+  const chosen = rows.find((z) => String(z.id) === params.get('id'));
+  function reset() {
+    setParams({}, { replace: true });
+    filter('');
+    search('');
+  }
   return (
-    <div className="zones-container">
-      <h1>Fishing zones</h1>
-      <p>Sample boundaries for geofencing demonstrations. Do not use for navigation.</p>
-
-      {/* Filter Buttons */}
-      <div className="filter-bar">
-        <button
-          className={activeFilter === 'ALL' ? 'filter-btn active' : 'filter-btn'}
-          onClick={() => handleFilterClick('ALL')}
-        >
-          Show All
-        </button>
-        <button
-          className={activeFilter === 'SAFE' ? 'filter-btn active' : 'filter-btn'}
-          onClick={() => handleFilterClick('SAFE')}
-        >
-          Safe Only
-        </button>
-        <button
-          className={activeFilter === 'RESTRICTED' ? 'filter-btn active' : 'filter-btn'}
-          onClick={() => handleFilterClick('RESTRICTED')}
-        >
-          Restricted Only
-        </button>
-        <button
-          className={activeFilter === 'DANGEROUS' ? 'filter-btn active' : 'filter-btn'}
-          onClick={() => handleFilterClick('DANGEROUS')}
-        >
-          Danger Only
-        </button>
-      </div>
-
-      {/* Search Bar */}
-      <div className="search-bar">
+    <div className="columns">
+      <div className="panel pad">
+        <div className="bar">
+          <h2>{rows.length} zones</h2>
+          <button onClick={reset} className="subtle">
+            Reset view
+          </button>
+        </div>
         <input
-          type="text"
-          placeholder="Search zone name..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+          aria-label="Search zones"
+          type="search"
+          placeholder="Search by name"
+          value={name}
+          onChange={(e) => search(e.target.value)}
         />
-        <button onClick={handleSearch}>Search</button>
-      </div>
-
-      {/* Zone Cards */}
-      {loading ? (
-        <p>Loading zones...</p>
-      ) : zones.length === 0 ? (
-        <p>No zones found.</p>
-      ) : (
-        <div className="zone-grid">
-          {zones.map((zone) => (
-            <div
-              className="zone-card"
-              key={zone.id}
-              style={{ borderLeft: `5px solid ${getZoneColor(zone.zoneType)}` }}
+        <select aria-label="Zone category" value={type} onChange={(e) => filter(e.target.value)}>
+          <option value="">All categories</option>
+          {['SAFE', 'RESTRICTED', 'DANGEROUS'].map((t) => (
+            <option value={t} key={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+        {!rows.length && <p>No zones match these filters.</p>}
+        <div className="zone-list">
+          {rows.map((z) => (
+            <button
+              className="entry"
+              key={z.id}
+              aria-pressed={chosen === z}
+              onClick={() => setParams(chosen === z ? {} : { id: z.id }, { replace: true })}
             >
-              <h3>{zone.zoneName}</h3>
-              <p className="zone-type" style={{ color: getZoneColor(zone.zoneType) }}>
-                {zone.zoneType}
-              </p>
-              <p>Risk Score: <strong>{zone.riskScore}/100</strong></p>
-              <p>Best Window: <strong>{zone.bestWindow}</strong></p>
-              <p className="coords">
-                {zone.minLat}, {zone.minLng} → {zone.maxLat}, {zone.maxLng}
-              </p>
-            </div>
+              {z.zoneName}
+              <small>
+                {z.zoneType} · Risk score {z.riskScore}/100
+              </small>
+              {z.bestWindow !== 'N/A' && <small>{z.bestWindow}</small>}
+            </button>
           ))}
         </div>
-      )}
+      </div>
+      <section className="panel map-panel">
+        <ZoneMap zones={rows} chosen={chosen} />
+      </section>
     </div>
   );
 }
 
-export default FishingZones;
+export default function FishingZones() {
+  const query = useLoad(getAllZones);
+  return (
+    <>
+      <h1>Fishing zones</h1>
+      <p>Select a zone to see its approximate bounds. Sample data for training only.</p>
+      <Load query={query} name="zones">
+        {(zones) => <Explorer zones={zones} />}
+      </Load>
+    </>
+  );
+}

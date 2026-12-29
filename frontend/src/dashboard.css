@@ -1,41 +1,431 @@
-:root {font:16px/1.55 system-ui,sans-serif;color:#e4f1f9;background:#071724;color-scheme:dark;--text-h:#f5fbff}
-* {box-sizing:border-box}
-#root {width:1200px;border:0;text-align:left;padding:0 clamp(16px,4vw,56px)}
-nav,.hero {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px}
-nav {padding:24px 0;border-bottom:1px solid #254157;font-size:14px}
-a {color:#66e4d7;text-decoration:none}
-nav a {color:#b0c8d8;font-weight:550}
-nav a.active,nav a:hover,.brand {color:#61e4ce}
-.brand {font-weight:750;margin-right:auto;font-size:21px}
-main {flex:1;padding:38px 0;min-width:0}
-footer {border-top:1px solid #254157;padding:22px 0;font-size:13px}
-p,footer {color:#a9c2d3}
-h1,h2,h3 {letter-spacing:-.03em;line-height:1.15;font-weight:650;margin:0 0 14px}
-h1 {font-size:clamp(28px,4vw,46px)}
-h2 {font-size:22px}
-h3 {margin:10px 0}
-small {font-size:12px;color:#8ccaca;letter-spacing:.045em}
-.hero {background:radial-gradient(ellipse at 100% 0,#145660,transparent 75%),#0b263a;padding:clamp(20px,4vw,42px);border-radius:20px}
-.hero h1,.hero h2 {margin-top:12px}
-.hero .panel {background:#081f31aa}
-.panel,form,.zone-card,.weather-card,.species-card,.summary-card {background:#10283b;border:1px solid #244156;border-radius:14px;padding:21px;margin:12px 0;overflow-wrap:anywhere}
-a.panel:hover {border-color:#51ddc6}
-.columns,.metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:16px;margin:22px 0;align-items:start}
-.metrics {grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr))}
-.metrics b {display:block;font-size:35px;color:#effaff}
-.metrics .panel {color:#9cbdd1;margin:0}
-.narrow {max-width:500px;margin:auto}
-input,select,button,.cta {font:inherit;border-radius:9px;padding:10px 14px;margin:8px 6px 8px 0;max-width:100%;border:1px solid #35556d}
-input,select {background:#081c2d;color:#f1f9ff}
-form label,form select,form input:not([type=checkbox]),form small {display:block;width:100%}
-button,.cta {display:inline-block;cursor:pointer;background:#58dec6;color:#06232d;font-weight:650;border:0}
-.cta {margin-top:20px}
-button.subtle,.filter-btn {background:#1c3b51;color:#cde6f5}
-.filter-btn.active {background:#58dec6;color:#06232d}
-button:disabled {opacity:.58;cursor:default}
-.warning,[role=alert],[role=status]:not(:empty) {padding:12px 16px;background:#352b21;color:#ffda95;border-radius:9px;margin:12px 0}
-.weather-container,.research-container,.zones-container {padding:0}
-.map-wrapper,.clicked-locations {min-width:min(300px,100%)}
-.bar {display:grid;grid-template-columns:52px 1fr 38px;align-items:center;gap:10px;margin:10px 0}
-.bar i {height:14px;border-radius:4px;background:#4dd7c3}
-@media(max-width:650px){nav{gap:12px}.brand{width:100%}.columns,.metrics{gap:8px}.panel{margin:6px 0}.filter-bar{flex-wrap:wrap}}
+.stamp {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.stamp span,
+.details span + span {
+  padding-left: 17px;
+  margin-left: 9px;
+  border-left: 1px solid #ccd8df;
+}
+.hero {
+  border-radius: 20px;
+  background:
+    linear-gradient(90deg, #042b4be8, #05345193 34%, transparent 66%),
+    url('/konkan.jpg') center 48% / cover #095473;
+  color: white;
+  padding: clamp(24px, 2.3vw, 34px) 3%;
+  display: grid;
+  align-content: space-between;
+  gap: 16px;
+  min-height: clamp(260px, 22vw, 300px);
+}
+.location-row,
+.location,
+.degrees,
+.details,
+.details span,
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.location {
+  position: relative;
+  font-size: 18px;
+  font-weight: 650;
+  gap: 6px;
+}
+.location svg {
+  width: 21px;
+}
+.location svg:last-of-type {
+  width: 17px;
+}
+.location select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.refresh {
+  padding: 6px;
+  background: transparent;
+  border-radius: 100%;
+}
+.refresh:hover {
+  background: #ffffff38;
+}
+.refresh svg {
+  width: 16px;
+  height: 16px;
+}
+.hero .placeholder {
+  justify-content: start;
+}
+.degrees {
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.degrees b {
+  font: 700 56px/1.1 Manrope;
+  letter-spacing: -0.055em;
+}
+.sky {
+  color: #ffce56;
+  width: 54px;
+  height: 54px;
+  stroke-width: 1.8;
+}
+.lucide-sun.sky {
+  fill: currentColor;
+}
+.degrees strong,
+.degrees span {
+  display: block;
+}
+.degrees strong {
+  font-size: 18px;
+}
+.degrees span {
+  font-size: 13px;
+  opacity: 0.92;
+}
+.details {
+  font-size: 14px;
+  flex-wrap: wrap;
+  row-gap: 7px;
+}
+.details span {
+  gap: 7px;
+}
+.details span + span {
+  border-color: #ffffff70;
+}
+.details svg {
+  width: 20px;
+  height: 20px;
+}
+.hero .warning {
+  width: fit-content;
+  margin-top: 12px;
+}
+.weather-link {
+  width: fit-content;
+  background: white;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 11px 16px;
+  gap: 14px;
+}
+.overview {
+  grid-template-columns: 1.35fr 1fr;
+  margin-top: 22px;
+}
+.map-panel,
+.market,
+.prices {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.zone-map {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  min-height: 267px;
+  background: #cee5ec;
+}
+.leaflet-container {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  font-family: inherit;
+}
+.leaflet-container .leaflet-control-zoom {
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 8px #10273b38;
+  margin: 14px;
+}
+.zone-pin span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 2px 5px #1e36434f;
+  border: 2px solid white;
+}
+.zone-pin span:after {
+  content: '';
+  background: white;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.legend {
+  padding: 16px 22px;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.legend span {
+  text-transform: capitalize;
+  gap: 7px;
+}
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 100%;
+}
+.legend small {
+  margin-left: auto;
+}
+.prices {
+  flex: 1;
+}
+.labels,
+.price {
+  display: grid;
+  grid-template-columns: 1fr 36px 16px;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.labels {
+  background: #f5f8fa;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 22px;
+  color: var(--muted);
+}
+.labels,
+.price {
+  grid-template-columns: minmax(0, 1fr) minmax(116px, 29%) 16px;
+}
+.price {
+  position: relative;
+  background: white;
+  color: var(--ink);
+  padding: 12px 22px;
+  min-height: 68px;
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  font-size: 15px;
+  grid-template-columns: 21% minmax(0, 1fr) minmax(116px, 29%) 16px;
+}
+.price + .price {
+  border-top: 1px solid var(--line);
+}
+.price:hover,
+.price:focus-visible {
+  background: #effafa;
+  color: var(--teal);
+  outline-offset: -3px;
+}
+.price svg {
+  color: #8093a3;
+}
+.price span:nth-child(3) {
+  font-weight: 750;
+  white-space: nowrap;
+}
+.fish-art {
+  display: inline-block;
+  width: 100%;
+  aspect-ratio: 4;
+  background: url('/catch.jpg') no-repeat;
+  background-size: 100% 400%;
+  mix-blend-mode: multiply;
+}
+dialog {
+  color: var(--ink);
+  padding: 0;
+  width: min(410px, 92vw);
+}
+dialog::backdrop {
+  background: #061f38a8;
+}
+.quote {
+  padding: 32px;
+}
+.quote button {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+}
+.quote .fish-art {
+  width: 75%;
+  margin-bottom: 14px;
+}
+output {
+  display: block;
+  margin: 12px 0;
+  font-size: 17px;
+  color: var(--teal);
+}
+.columns .zone-map {
+  min-height: 420px;
+}
+.reading .degrees {
+  margin: 15px 0;
+}
+.reading .degrees b {
+  font-size: 32px;
+}
+.reading .sky {
+  width: 35px;
+  height: 35px;
+  color: #078991;
+}
+.reading .details {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.reading .details span + span {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .overview {
+    grid-template-columns: 1.13fr 1fr;
+  }
+  .legend {
+    gap: 10px;
+    padding: 14px;
+  }
+  .price,
+  .labels {
+    padding-inline: 15px;
+    gap: 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 920px) {
+  .overview {
+    grid-template-columns: 1fr;
+  }
+  .price {
+    grid-template-columns: 100px 1fr 30% 16px;
+  }
+  .labels {
+    grid-template-columns: 1fr 30% 16px;
+  }
+  .hero {
+    background-position: 60% center;
+  }
+}
+@media (max-width: 650px) {
+  .stamp {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .stamp span {
+    margin-left: 5px;
+    padding-left: 10px;
+    gap: 6px;
+  }
+  .stamp svg {
+    width: 15px;
+  }
+  .hero {
+    background:
+      linear-gradient(90deg, #032540dc, #0325408c 65%, #03254011),
+      linear-gradient(0deg, #012643bd, transparent 70%),
+      url('/konkan.jpg') 61% center/cover #075377;
+    padding: 18px;
+    gap: 16px;
+    min-height: 256px;
+  }
+  .location {
+    font-size: 15px;
+  }
+  .location-row {
+    gap: 2px;
+  }
+  .degrees {
+    gap: 10px;
+  }
+  .degrees b {
+    font-size: 39px;
+  }
+  .sky {
+    width: 34px;
+    height: 34px;
+  }
+  .degrees strong {
+    font-size: 15px;
+  }
+  .degrees span {
+    font-size: 11px;
+  }
+  .details {
+    font-size: 12px;
+    gap: 7px;
+  }
+  .details span {
+    gap: 4px;
+  }
+  .details span + span {
+    padding-left: 9px;
+    margin: 0;
+  }
+  .details svg {
+    width: 16px;
+  }
+  .weather-link {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .overview {
+    margin-top: 16px;
+    gap: 16px;
+  }
+  .legend {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .legend small {
+    font-size: 11px;
+  }
+  .legend span {
+    gap: 4px;
+  }
+  .legend i {
+    width: 8px;
+    height: 8px;
+  }
+  .price {
+    grid-template-columns: 18% 1fr 105px 12px;
+    font-size: 13px;
+  }
+  .labels {
+    grid-template-columns: 1fr 105px 12px;
+    font-size: 12px;
+  }
+  .columns .zone-map {
+    min-height: 330px;
+  }
+}
+.leaflet-container a {
+  display: inline;
+  font-size: inherit;
+}
+.leaflet-container .leaflet-control-zoom a {
+  display: block;
+  font-size: 20px;
+}
+.leaflet-container .leaflet-tile-pane {
+  filter: saturate(0.75);
+}

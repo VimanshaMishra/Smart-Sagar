@@ -1,105 +1,118 @@
-import { useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { MapContainer, TileLayer, CircleMarker, Tooltip, useMapEvents } from 'react-leaflet';
 import { getWeatherByCoords } from '../api/weatherApi';
+import { useLoad } from '../useLoad';
+import { ports } from '../ports';
+import Conditions from '../components/Conditions';
+import Load from '../components/Load';
 
-// Fix: Leaflet ke default marker icons Vite ke saath kabhi load nahi hote,
-// isliye manually inhe set karna padta hai
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-});
-
-// Ye ek chhota "helper" component hai jo map ke click events sunta hai
-function ClickHandler({ onLocationClick }) {
-  useMapEvents({
-    click: (e) => {
-      onLocationClick(e.latlng.lat, e.latlng.lng);
+function Target({ points, onPick }) {
+  const map = useMapEvents({
+    click: ({ latlng }) => {
+      if (Math.abs(latlng.lat) <= 90) onPick(latlng.wrap());
     },
   });
-  return null; // Ye kuch render nahi karta, sirf events sunta hai
+  useEffect(() => {
+    map.fitBounds(
+      points.map((p) => [p.lat, p.lng]),
+      { padding: [45, 50], maxZoom: 7 },
+    );
+  }, [map, points]);
+  return null;
 }
 
-function MarineWeather() {
-  const [clickedPoints, setClickedPoints] = useState([]);
-  const [loading, setLoading] = useState(false);
-
-  const [error, setError] = useState('');
-
-  const handleMapClick = async (lat, lng) => {
-    setError('');
-    setLoading(true);
-    try {
-      const weatherData = await getWeatherByCoords(lat, lng);
-      setClickedPoints((prev) => [...prev, weatherData]);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to retrieve weather. Please try again.');
-    }
-    setLoading(false);
-  };
-
+function Reading({ point, index }) {
+  const query = useLoad(useCallback(() => getWeatherByCoords(point.lat, point.lng), [point]));
   return (
-    <div className="weather-container">
-      <h1>Marine Weather Storm Detector</h1>
-      <p>Select a point to see Open-Meteo weather. Wind thresholds are illustrative.</p>
-
-      {error && <p role="alert">{error}</p>}
-      <div className="weather-layout">
-        {/* Map Section */}
-        <div className="map-wrapper">
-          <MapContainer
-            center={[15.0, 76.0]}   // India ka center-ish point
-            zoom={5}
-            style={{ height: '500px', width: '100%', borderRadius: '10px' }}
-          >
-            <TileLayer
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='&copy; OpenStreetMap contributors'
-            />
-            <ClickHandler onLocationClick={handleMapClick} />
-
-            {clickedPoints.map((point, index) => (
-              <Marker key={index} position={[point.latitude, point.longitude]}>
-                <Popup>
-                  <strong>{point.condition}</strong><br />
-                  Temp: {point.temperature}°C<br />
-                  Wind: {point.windSpeed} km/h<br />
-                  Risk: {point.riskLevel}
-                  {point.stormAlert && <><br /><span style={{color: 'red'}}>⚠️ Storm Alert!</span></>}
-                </Popup>
-              </Marker>
-            ))}
-          </MapContainer>
-        </div>
-
-        {/* Sidebar - Clicked Locations List */}
-        <div className="clicked-locations">
-          <h3>Clicked Locations</h3>
-          {loading && <p>Loading weather data...</p>}
-          {clickedPoints.length === 0 && !loading && (
-            <p>Click on the map to see weather data here</p>
-          )}
-          {clickedPoints.map((point, index) => (
-            <div className="weather-card" key={index}>
-              <p className="coords">
-                {point.latitude.toFixed(2)}, {point.longitude.toFixed(2)}
-              </p>
-              <p>{new Date(point.observedAt).toLocaleString()}</p>
-              <p><strong>{point.temperature}°C</strong> - {point.condition}</p>
-              <p>Wind: {point.windSpeed} km/h</p>
-              <p className={`risk-badge risk-${point.riskLevel.toLowerCase()}`}>
-                {point.riskLevel} Risk
-              </p>
-              {point.stormAlert && <p className="storm-alert">⚠️ Storm Alert</p>}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+    <article className="reading">
+      <h2>
+        {index + 1} · {point.name || 'Map point'}
+      </h2>
+      <small>
+        {point.lat.toFixed(3)}, {point.lng.toFixed(3)}
+      </small>
+      <Load query={query} name="weather">
+        {(r) => (
+          <>
+            <Conditions reading={r} />
+            <small>{r.source}</small>
+          </>
+        )}
+      </Load>
+    </article>
   );
 }
 
-export default MarineWeather;
+export default function MarineWeather() {
+  const [params] = useSearchParams();
+  const [points, setPoints] = useState(() => [
+    ports.find((p) => p.name === params.get('port')) || ports[0],
+  ]);
+  const current = points[0];
+  function pick(point) {
+    setPoints((old) =>
+      [point, ...old.filter((p) => p.lat !== point.lat || p.lng !== point.lng)].slice(0, 3),
+    );
+  }
+  return (
+    <>
+      <h1>Marine weather</h1>
+      <p>
+        Choose a port or tap the map to compare up to three locations. Check official forecasts before
+        travel.
+      </p>
+      <div className="columns">
+        <section className="panel pad">
+          <label>
+            Coastal location
+            <select
+              value={current.name || ''}
+              onChange={(e) => pick(ports.find((p) => p.name === e.target.value))}
+            >
+              <option value="" disabled>
+                Map point
+              </option>
+              {ports.map((p) => (
+                <option key={p.name}>{p.name}</option>
+              ))}
+            </select>
+          </label>
+          {points.length > 1 && (
+            <button className="subtle" onClick={() => setPoints([current])}>
+              Clear previous locations
+            </button>
+          )}
+          <div className="readings">
+            {points.map((p, i) => (
+              <Reading key={p.lat + ',' + p.lng} point={p} index={i} />
+            ))}
+          </div>
+        </section>
+        <div className="panel zone-map">
+          <MapContainer center={current} zoom={6} minZoom={3} scrollWheelZoom={false}>
+            <TileLayer
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            />
+            <Target points={points} onPick={pick} />
+            {points.map((p, i) => (
+              <CircleMarker
+                key={i}
+                center={p}
+                radius={11}
+                color="#fff"
+                fillColor={i ? '#203754' : '#008782'}
+                fillOpacity={1}
+              >
+                <Tooltip key={i + String(p.lat) + p.lng} permanent direction="top">
+                  {i + 1} · {p.name || 'Map point'}
+                </Tooltip>
+              </CircleMarker>
+            ))}
+          </MapContainer>
+        </div>
+      </div>
+    </>
+  );
+}
